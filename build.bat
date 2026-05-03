@@ -14,12 +14,12 @@ if "%Platform%" neq "x64" (
 cd "%DESTINATION_DIR%"
 del *.pdb > NUL 2> NUL
 del *.idb > NUL 2> NUL
-cd ..\..\FontBuilder
+cd ..\..\ArchiveBuilder
 
 REM Use /showIncludes for include debugging
 
 set BUILD_TYPE=DEBUG
-set BUILD_FLAGS=/Od /Oi /Z7 /WX /FC /DDEBUG
+set BUILD_FLAGS=/Od /Z7 /WX /FC /RTC1 /DDEBUG
 
 set "DEBUG_DATA=/Fd"%DESTINATION_DIR%\%EXE_NAME%.pdb" /Fm"%DESTINATION_DIR%\%EXE_NAME%.map""
 
@@ -32,15 +32,15 @@ if "%1"=="-r" (
 )
 if "%1"=="-d" (
     set BUILD_TYPE=DEBUG
-    set BUILD_FLAGS=/Od /Oi /Z7 /WX /FC /DDEBUG
+    set BUILD_FLAGS=/Od /Z7 /WX /FC /RTC1 /DDEBUG
 
     set "DEBUG_DATA=/Fd"%DESTINATION_DIR%\%EXE_NAME%.pdb" /Fm"%DESTINATION_DIR%\%EXE_NAME%.map""
 )
 
 REM Create main program
 cl ^
-    %BUILD_FLAGS% /MT /nologo /Gm- /GR- /EHsc /W4 /wd4201 /wd4706 ^
-    /wd4018 /wd4389 /wd4100 /wd4244 /wd4189 ^
+    %BUILD_FLAGS% /MT /nologo /Gm- /GR- /EHsc /W4 /wd4201 /wd4706 /wd4324 ^
+    /wd4018 /wd4389 /wd4100 /wd4189 ^
     /fp:precise /Zc:wchar_t /Zc:forScope /Zc:inline /std:c++20 ^
     /D WIN32 /D _WINDOWS /D _UNICODE /D UNICODE ^
     /D _CRT_SECURE_NO_WARNINGS ^

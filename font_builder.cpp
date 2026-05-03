@@ -1,145 +1,131 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../cOMS/stdlib/Stdlib.h"
+#include "../cOMS/utils/StringUtils.h"
+#include "../cOMS/image/Image.cpp"
 
-#if _WIN32
-    #include <windows.h>
-#else
-    #include <dirent.h>
-    #include <sys/stat.h>
-    #include <unistd.h>
-    #include <limits.h>
-#endif
+// C:\Users\spl1nes\Documents\msdf-atlas-gen\msdf-atlas-gen.exe -font C:\Windows\Fonts\arial.ttf -size 16 -type mtsdf -format png -dimensions 512 512 -imageout default.png -csv default.csv
 
-#include "../GameEngine/log/Debug.cpp"
-
-#include "../GameEngine/ui/UITheme.h"
-#include "../GameEngine/utils/StringUtils.h"
-
-Font* fonts;
-int font_index = 0;
-
-#if _WIN32
-void iter_directories_recursive(RingMemory* ring, const char *dir_path) {
-    WIN32_FIND_DATAA findFileData;
-    HANDLE hFind = INVALID_HANDLE_VALUE;
-    char path[MAX_PATH];
-    char searchPath[MAX_PATH];
-
-    snprintf(searchPath, sizeof(searchPath), "%s\\*", dir_path);
-
-    hFind = FindFirstFileA(searchPath, &findFileData);
-    if (hFind == INVALID_HANDLE_VALUE) {
-        fprintf(stderr, "FindFirstFile failed (%d)\n", GetLastError());
-        return;
-    }
-
-    do {
-        if (findFileData.cFileName[0] == '.') {
-            continue;
-        }
-
-        snprintf(path, sizeof(path), "%s\\%s", dir_path, findFileData.cFileName);
-
-        if (findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            iter_directories_recursive(ring, path);
-        } else if (findFileData.dwFileAttributes & FILE_ATTRIBUTE_ARCHIVE) {
-            const char *ext = strrchr(findFileData.cFileName, '.');
-
-            if (ext && strcmp(ext, ".fonttxt") == 0) {
-                char abs_path[MAX_PATH];
-                if (GetFullPathNameA(path, sizeof(abs_path), abs_path, NULL)) {
-                    printf("Found .fonttxt file: %s\n", abs_path);
-
-                    fonts[font_index].glyphs = (Glyph *) calloc(1, MEGABYTE);
-
-                    FileBody file;
-                    file_read(abs_path, &file, ring);
-                    font_from_file_txt(fonts + font_index, file.content);
-
-                    char new_path[MAX_PATH];
-                    str_replace(abs_path, ".fonttxt", ".fontbin", new_path);
-                    font_to_file(ring, new_path, fonts + font_index);
-
-                    free(fonts[font_index].glyphs);
-
-                    ++font_index;
-                }
-            }
-        }
-    } while (FindNextFileA(hFind, &findFileData) != 0);
-
-    FindClose(hFind);
-}
-#else
-void iter_directories_recursive(RingMemory* ring, const char *dir_path) {
-    struct dirent *entry;
-    DIR *dir = opendir(dir_path);
-
-    if (!dir) {
-        fprintf(stderr, "Could not open directory: %s\n", dir_path);
-        return;
-    }
-
-    while ((entry = readdir(dir)) != NULL) {
-        char path[PATH_MAX];
-        struct stat statbuf;
-
-        if (entry->d_name == '.') {
-            continue;
-        }
-
-        snprintf(path, sizeof(path), "%s/%s", dir_path, entry->d_name);
-        if (stat(path, &statbuf) != 0) {
-            continue;
-        }
-
-        if (S_ISDIR(statbuf.st_mode)) {
-            iter_directories_recursive(ring, path);
-        } else if (S_ISREG(statbuf.st_mode)) {
-            const char *ext = strrchr(entry->d_name, '.');
-            if (ext && strcmp(ext, ".fonttxt") == 0) {
-                char abs_path[PATH_MAX];
-                if (realpath(path, abs_path)) {
-                    printf("Found .fonttxt file: %s\n", abs_path);
-
-                    fonts[font_index].glyphs = (Glyph *) calloc(1, MEGABYTE);
-
-                    FileBody file;
-                    file_read(abs_path, &file, ring);
-                    font_from_file_txt(fonts + font_index, file.content);
-
-                    char new_path[MAX_PATH];
-                    str_replace(abs_path, ".fonttxt", ".fontbin", new_path);
-                    font_to_file(ring, new_path, fonts + font_index);
-
-                    free(fonts[font_index].glyphs);
-
-                    ++font_index;
-                }
-            }
-        }
-    }
-
-    closedir(dir);
-}
-#endif
+struct MSDF {
+    int32 codepoint;
+    f32 advance_x;
+    f32 offset_x;
+    f32 offset_y;
+    f32 x1;
+    f32 y1;
+    f32 x2;
+    f32 y2;
+};
 
 int main(int argc, char *argv[])
 {
-    if (argc < 2) {
-        fprintf(stderr, "Usage: %s <directory>\n", argv[0]);
+    if (argc < 3) {
+        // the png must be in the same directory as the .csv
+        fprintf(stderr, "Usage: %s <*.csv> <font_size>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
-    RingMemory memory_volatile = {};
-    memory_volatile.memory = (byte *) malloc(sizeof(byte) * MEGABYTE * 128);
-    memory_volatile.size = sizeof(byte) * MEGABYTE * 128;
+    char csv_path[PATH_MAX_LENGTH];
+    build_path(argv[0], argv[1], csv_path);
 
-    int font_count = 100;
-    fonts = (Font *) malloc(sizeof(Font) * font_count);
+    char png_path[PATH_MAX_LENGTH];
+    str_copy(png_path, csv_path);
+    char* extension = strrchr(png_path, '.');
+    ++extension;
+    memcpy(extension, "png", sizeof("png"));
 
-    iter_directories_recursive(&memory_volatile, argv[1]);
+    char atlas_path[PATH_MAX_LENGTH];
+    str_copy(atlas_path, csv_path);
+    char* extension = strrchr(atlas_path, '.');
+    ++extension;
+    memcpy(extension, "fonttxt", sizeof("fonttxt"));
 
-    printf("Fonts %d\n", font_index);
+    // Required to get the image dimensions
+    Image png = {0};
+    image_header_from_file(&png, png_path);
+
+    char* atlastxt = malloc(16 * MEGABYTE);
+    char* out = atlastxt;
+
+    char image_name[PATH_MAX_LENGTH];
+    str_copy(image_name, png_path);
+    char* fname = filename(image_name);
+    extension = strrchr(fname, '.');
+    *extension = '\0';
+
+    FileBody in = {0};
+    in.content = malloc(16 * MEGABYTE);
+    in.size = 16 * MEGABYTE;
+    file_read(csv_path, &in);
+    char* pos - in.content;
+
+    MSDF* msdf_data = malloc(10000 * sizeof(MSDF));
+
+    f32 line_height = 0.0f;
+
+    int glyph_count = 0;
+    while (*pos) {
+        pos = str_skip_empty(pos);
+
+        msdf_data[glyph_count].codepoint = str_to_float(pos, &pos);
+        msdf_data[glyph_count].advance_x = str_to_float(++pos, &pos);
+        msdf_data[glyph_count].offset_x = str_to_float(++pos, &pos);
+        msdf_data[glyph_count].offset_y = str_to_float(++pos, &pos);
+
+        // offset_right
+        str_to_float(++pos, &pos);
+
+        // offset_top
+        str_to_float(++pos, &pos);
+
+        msdf_data[glyph_count].x1 = str_to_float(++pos, &pos);
+        msdf_data[glyph_count].y1 = str_to_float(++pos, &pos);
+
+        msdf_data[glyph_count].x2 = str_to_float(++pos, &pos);
+        msdf_data[glyph_count].y2 = str_to_float(++pos, &pos);
+
+        if (line_height < msdf_data[glyph_count].y2 - msdf_data[glyph_count].y1 + msdf_data[glyph_count].offset_y) {
+            line_height = msdf_data[glyph_count].y2 - msdf_data[glyph_count].y1 + msdf_data[glyph_count].offset_y
+        }
+
+        ++glyph_count;
+    }
+
+    sprintf_fast(out,
+        "texture: ./%s.png\n"
+        "font_size: %d\n"
+        "line_height: %d\n"
+        "image_width: %d\n"
+        "image_height: %d\n"
+        "glyph_count: %d\n",
+        fname,
+        (int32) str_to_int(argv[2]), line_height,
+        png.width, png.height,
+        glyph_count
+    );
+
+    out += str_length(out);
+
+    for (int i = 0; i < glyph_count; ++i) {
+        sprintf_fast(out,
+            "%d %f %f %f %f %f %f %f\n",
+            msdf_data[i].codepoint,
+            msdf_data[i].x2 - msdf_data[i].x1,
+            msdf_data[i].y2 - msdf_data[i].y1,
+            msdf_data[i].offset_x,
+            msdf_data[i].offset_y,
+            msdf_data[i].advance_x,
+            msdf_data[i].x1,
+            msdf_data[i].y
+        );
+
+        out += str_length(out);
+    }
+
+    FileBody out_file = {0};
+    out_file.content = atlastxt;
+    out_file.size = strlen(atlastxt);
+
+    file_write(atlas_path, &out_file);
 }
