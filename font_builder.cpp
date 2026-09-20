@@ -8,7 +8,7 @@
 // C:\Users\spl1nes\Documents\msdf-atlas-gen\msdf-atlas-gen.exe -font C:\Windows\Fonts\arial.ttf -size 16 -type mtsdf -format png -dimensions 512 512 -imageout default.png -csv default.csv
 
 struct MSDF {
-    int32 codepoint;
+    uint32 codepoint;
     f32 advance_x;
     f32 offset_x;
     f32 offset_y;
@@ -34,18 +34,20 @@ int main(int argc, char *argv[])
     char* extension = strrchr(png_path, '.');
     ++extension;
     memcpy(extension, "png", sizeof("png"));
+    relative_to_absolute(png_path);
 
     char atlas_path[PATH_MAX_LENGTH];
     str_copy(atlas_path, csv_path);
-    char* extension = strrchr(atlas_path, '.');
+    extension = strrchr(atlas_path, '.');
     ++extension;
     memcpy(extension, "fonttxt", sizeof("fonttxt"));
+    relative_to_absolute(atlas_path);
 
     // Required to get the image dimensions
     Image png = {0};
     image_header_from_file(&png, png_path);
 
-    char* atlastxt = malloc(16 * MEGABYTE);
+    char* atlastxt = (char *) malloc(16 * MEGABYTE);
     char* out = atlastxt;
 
     char image_name[PATH_MAX_LENGTH];
@@ -55,20 +57,28 @@ int main(int argc, char *argv[])
     *extension = '\0';
 
     FileBody in = {0};
-    in.content = malloc(16 * MEGABYTE);
+    in.content = (byte *) malloc(16 * MEGABYTE);
     in.size = 16 * MEGABYTE;
     file_read(csv_path, &in);
-    char* pos - in.content;
+    char* pos = (char *) in.content;
 
-    MSDF* msdf_data = malloc(10000 * sizeof(MSDF));
+    MSDF* msdf_data = (MSDF *) malloc(10000 * sizeof(MSDF));
 
     f32 line_height = 0.0f;
 
     int glyph_count = 0;
     while (*pos) {
         pos = str_skip_empty(pos);
+        if (*pos == '\0') {
+            break;
+        }
 
-        msdf_data[glyph_count].codepoint = str_to_float(pos, &pos);
+        if (glyph_count >= MAX_GLYPHS) {
+            fprintf(stderr, "Too many glyphs in %s (max %d), truncating\n", csv_path, MAX_GLYPHS);
+            break;
+        }
+
+        msdf_data[glyph_count].codepoint = (uint32) str_to_int(pos, &pos);
         msdf_data[glyph_count].advance_x = str_to_float(++pos, &pos);
         msdf_data[glyph_count].offset_x = str_to_float(++pos, &pos);
         msdf_data[glyph_count].offset_y = str_to_float(++pos, &pos);
@@ -86,7 +96,7 @@ int main(int argc, char *argv[])
         msdf_data[glyph_count].y2 = str_to_float(++pos, &pos);
 
         if (line_height < msdf_data[glyph_count].y2 - msdf_data[glyph_count].y1 + msdf_data[glyph_count].offset_y) {
-            line_height = msdf_data[glyph_count].y2 - msdf_data[glyph_count].y1 + msdf_data[glyph_count].offset_y
+            line_height = msdf_data[glyph_count].y2 - msdf_data[glyph_count].y1 + msdf_data[glyph_count].offset_y;
         }
 
         ++glyph_count;
@@ -95,7 +105,7 @@ int main(int argc, char *argv[])
     sprintf_fast(out,
         "texture: ./%s.png\n"
         "font_size: %d\n"
-        "line_height: %d\n"
+        "line_height: %f\n"
         "image_width: %d\n"
         "image_height: %d\n"
         "glyph_count: %d\n",
@@ -117,14 +127,14 @@ int main(int argc, char *argv[])
             msdf_data[i].offset_y,
             msdf_data[i].advance_x,
             msdf_data[i].x1,
-            msdf_data[i].y
+            msdf_data[i].y1
         );
 
         out += str_length(out);
     }
 
     FileBody out_file = {0};
-    out_file.content = atlastxt;
+    out_file.content = (byte *) atlastxt;
     out_file.size = strlen(atlastxt);
 
     file_write(atlas_path, &out_file);
