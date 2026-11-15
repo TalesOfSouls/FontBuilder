@@ -8,3 +8,9 @@ text eol=lf
 *.fonttxt text
 *.objtxt text
 *.langtxt text
+# Binary assets (fonts, generated atlases)
+*.ttf binary
+*.otf binary
+*.png binary
+*.exe binary
+*.sh text eol=lf

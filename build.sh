@@ -1,13 +1,12 @@
 #!/bin/bash
+# Builds font_builder for Linux into ../build/font_builder/font_builder (same directory name as build.bat)
+# font_builder is plain C++ (no SIMD) -> portable flags, the binary runs on every x64 cpu
+set -e
 
-clear
-mkdir -p ../build/fontbuilder
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$SCRIPT_DIR/../build/font_builder"
 
-#-Wno-strict-aliasing
-
-g++ -Wall -O3 -std=c++11 -m64 \
+g++ -Wall -Wextra -O2 -std=c++11 \
     -Wno-unused-result \
-    -march=native -mfpmath=sse -maes -msse4.2 -mavx -mavx2 -mavx512dq -mavx512f \
-    -pthread \
-    font_builder.cpp \
-    -o ../build/fontbuilder/font_builder
+    "$SCRIPT_DIR/font_builder.cpp" \
+    -o "$SCRIPT_DIR/../build/font_builder/font_builder"
