@@ -1,57 +1,76 @@
 @echo off
+REM Builds font_builder for Windows (MSVC) into ..\build\font_builder\font_builder.exe
+REM
+REM Usage: build.bat [-d|-r]       -d debug (default), -r release
+REM
+REM The target architecture (x64 or arm64) is the one of the developer environment:
+REM     * already inside of a developer prompt (DevEnvDir set, e.g. the CI): that environment is used
+REM     * otherwise the latest Visual Studio is located with vswhere and set up for the cpu of this machine
 setlocal enabledelayedexpansion
 
 set "EXE_NAME=font_builder"
-set "DESTINATION_DIR=..\build\font_builder"
+set "SCRIPT_DIR=%~dp0"
+set "DESTINATION_DIR=%SCRIPT_DIR%..\build\font_builder"
 
-IF NOT EXIST ..\build mkdir ..\build
-IF NOT EXIST "%DESTINATION_DIR%" mkdir "%DESTINATION_DIR%"
+if defined DevEnvDir goto :env_ready
 
-if not defined DevEnvDir (call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat")
+set "HOST_ARCH=x64"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "HOST_ARCH=arm64"
 
-if "%Platform%" neq "x64" (
-    echo ERROR: Platform is not "x64" - previous bat call failed.
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" (
+    echo ERROR: vswhere.exe not found, install Visual Studio with the C++ workload
     exit /b 1
 )
 
-cd "%DESTINATION_DIR%"
-del *.pdb /F /Q > NUL 2> NUL
-del *.idb /F /Q > NUL 2> NUL
-cd "..\..\FontBuilder"
+set "VS_PATH="
+for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -property installationPath`) do set "VS_PATH=%%i"
+if not defined VS_PATH (
+    echo ERROR: no Visual Studio installation found
+    exit /b 1
+)
 
-REM Use /showIncludes for include debugging
+REM vcvarsall itself calls vswhere through the PATH
+set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
+call "%VS_PATH%\VC\Auxiliary\Build\vcvarsall.bat" %HOST_ARCH% > NUL
+if errorlevel 1 (
+    echo ERROR: vcvarsall.bat %HOST_ARCH% failed
+    exit /b 1
+)
+
+:env_ready
+set "TARGET_ARCH=%VSCMD_ARG_TGT_ARCH%"
+if not defined TARGET_ARCH set "TARGET_ARCH=%Platform%"
+if /i not "%TARGET_ARCH%"=="x64" if /i not "%TARGET_ARCH%"=="arm64" (
+    echo ERROR: unsupported target architecture "%TARGET_ARCH%" ^(x64 or arm64^)
+    exit /b 1
+)
+
+if not exist "%DESTINATION_DIR%" mkdir "%DESTINATION_DIR%"
+del "%DESTINATION_DIR%\*.pdb" /F /Q > NUL 2> NUL
+del "%DESTINATION_DIR%\*.idb" /F /Q > NUL 2> NUL
 
 set "BUILD_TYPE=DEBUG"
 set "BUILD_FLAGS=/Od /Z7 /WX /FC /RTC1 /DDEBUG"
-
-REM Use /showIncludes for include debugging
-REM Use /VERBOSE:LIB for the linker to show all libs
-set "DEFAULT_COMPILER_ARGS=/Oi /MT /nologo /Gm- /GR- /EHsc /W4 /wd4201 /wd4706 /wd4324 /Zc:wchar_t /Zc:forScope /Zc:inline /permissive- /std:c++20 /fp:fast /D CPP_VERSION=20 /D _WIN32 /D _WINDOWS /D _UNICODE /D UNICODE /D _CRT_SECURE_NO_WARNINGS /D __SSE4_2__"
-
 set "DEBUG_DATA=/Fd"%DESTINATION_DIR%\%EXE_NAME%.pdb" /Fm"%DESTINATION_DIR%\%EXE_NAME%.map""
 
-REM Parse command-line arguments
-if "%1"=="-r" (
+if "%~1"=="-r" (
     set "BUILD_TYPE=RELEASE"
     set "BUILD_FLAGS=/O2 /D NDEBUG"
-
     set "DEBUG_DATA="
 )
-if "%1"=="-d" (
-    set "BUILD_TYPE=DEBUG"
-    set "BUILD_FLAGS=/Od /Z7 /WX /FC /RTC1 /DDEBUG"
 
-    set "DEBUG_DATA=/Fd"%DESTINATION_DIR%\%EXE_NAME%.pdb" /Fm"%DESTINATION_DIR%\%EXE_NAME%.map""
-)
+REM font_builder is plain C++ without SIMD -> no cpu feature flags, the exe runs on every cpu of the architecture
+set "DEFAULT_COMPILER_ARGS=/MT /nologo /Gm- /GR- /EHsc /W4 /Zc:wchar_t /Zc:forScope /Zc:inline /permissive- /std:c++20 /D _WIN32 /D _WINDOWS /D _UNICODE /D UNICODE /D _CRT_SECURE_NO_WARNINGS"
 
-REM Create main program
+echo Building %EXE_NAME% (%BUILD_TYPE%, %TARGET_ARCH%)
+
 cl ^
     %BUILD_FLAGS% %DEFAULT_COMPILER_ARGS% ^
     /Fo"%DESTINATION_DIR%/" /Fe"%DESTINATION_DIR%/%EXE_NAME%.exe" %DEBUG_DATA% ^
-    "%EXE_NAME%.cpp" ^
-    /link /INCREMENTAL:no ^
-    /SUBSYSTEM:CONSOLE /MACHINE:X64 ^
-    kernel32.lib user32.lib gdi32.lib winmm.lib
+    "%SCRIPT_DIR%%EXE_NAME%.cpp" ^
+    /link /INCREMENTAL:no /SUBSYSTEM:CONSOLE ^
+    kernel32.lib
 
 if errorlevel 1 (
     echo ERROR: %EXE_NAME% compile/link failed

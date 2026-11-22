@@ -1,0 +1,1 @@
+{"atlas":{"type":"mtsdf","distanceRange":4,"size":32,"width":64,"height":32,"yOrigin":"bottom"},"metrics":{"emSize":1,"lineHeight":1.25,"ascender":1,"descender":-0.25},"glyphs":[{"unicode":65,"advance":0.5,"planeBounds":{"left":0,"bottom":0,"right":0.5,"top":0.75},"atlasBounds":{"left":0.5,"bottom":0.5,"right":16.5,"top":24.5}},{"unicode":32,"advance":0.25}

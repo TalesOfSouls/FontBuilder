@@ -44,6 +44,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 // Same limit as the engine loader (int16 glyph indices, the high bit selects the extended font)
 #define FONT_BUILDER_MAX_GLYPHS 8191
@@ -274,6 +275,21 @@ static bool json_bounds(
 // Output helpers
 ////////////////////////////////////////////////////////////////
 
+/**
+ * Rounds to the 4 decimals of the output
+ *
+ * printf rounds exact ties (e.g. -0.65625) differently depending on the C runtime (glibc/ucrt: to even,
+ * mingw/msvcrt: away from zero) -> rounded here, the printed value is no tie anymore and the .fonttxt is
+ * the same on every platform (the tests compare the output byte by byte)
+ */
+static double round4(double value)
+{
+    const double rounded = round(value * 10000.0) / 10000.0;
+
+    // No "-0.0000"
+    return rounded == 0.0 ? 0.0 : rounded;
+}
+
 static int glyph_compare(const void* a, const void* b)
 {
     const unsigned int ca = ((const FontBuilderGlyph *) a)->codepoint;
@@ -412,6 +428,12 @@ int main(int argc, char* argv[])
         return EXIT_FAILURE;
     }
 
+    // yOrigin top: msdf-atlas-gen also flips the sign of the vertical metrics -> back to y-up
+    if (y_origin_top) {
+        ascender = -ascender;
+        descender = -descender;
+    }
+
     // The plane bounds + metrics must be in em (msdf-atlas-gen default)
     double em_size = 1.0;
     json_number(metrics_begin, metrics_end, "emSize", &em_size);
@@ -536,7 +558,7 @@ int main(int argc, char* argv[])
         "glyph_count: %d\n",
         texture_path,
         (int) size,
-        line_height,
+        round4(line_height),
         (int) image_width,
         (int) image_height,
         glyph_count
@@ -576,10 +598,10 @@ int main(int argc, char* argv[])
         fprintf(out,
             "%u %.4f %.4f %.4f %.4f %.4f %.4f %.4f // U+%04X %s\n",
             glyph->codepoint,
-            width, height,
-            offset_x, offset_y,
-            advance_x,
-            uv_x, uv_y,
+            round4(width), round4(height),
+            round4(offset_x), round4(offset_y),
+            round4(advance_x),
+            round4(uv_x), round4(uv_y),
             glyph->codepoint, comment
         );
     }

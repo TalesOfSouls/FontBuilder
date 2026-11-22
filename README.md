@@ -104,7 +104,40 @@ Converts the JSON layout of msdf-atlas-gen into the `.fonttxt` format of the eng
 font_builder <atlas.json> <out.fonttxt> <texture path in the .fonttxt>
 ```
 
-Build: `build.bat` (debug) or `build.bat -r` (release), the exe is written to `..\build\font_builder\`.
+Build: `build.bat` / `build.sh` (debug) or `build.bat -r` / `build.sh -r` (release), the exe is written to `..\build\font_builder\`.
+
+| | Windows | Linux |
+|---|---|---|
+| Compiler | MSVC (Visual Studio 2022, located with vswhere) | g++ (`CXX` overrides it) |
+| Architectures | x64, arm64 (= the cpu of the machine, or the target of an open developer prompt) | x86_64, aarch64 (= the cpu of the machine) |
+| Debug build | `/RTC1` runtime checks | address + undefined behavior sanitizer |
+
+font_builder is plain C++ without dependencies, the output is the same on every platform (byte by byte, the values are
+rounded before printing and gcc doesn't fuse multiply-adds `-ffp-contract=off`).
+
+## Tests
+
+```sh
+bash tests/run_tests.sh [path to font_builder]
+```
+
+Runs on Linux and on Windows (Git Bash), the default binary is `../build/font_builder/font_builder(.exe)`.
+The GitHub workflow (`.github/workflows/tests.yml`) builds + tests debug and release on Windows x64/arm64 and Linux x64/arm64.
+
+| Test data | |
+|---|---|
+| `tests/data/inter_16_ybottom.json`, `inter_16_ytop.json` | msdf-atlas-gen layouts of Inter Regular (ASCII + `ä` + `€`, `-size 16 -pxrange 4`), yOrigin bottom + top must give the same `.fonttxt` |
+| `tests/data/minimal.json` | hand written layout, `tests/expected/minimal.fonttxt` is verified by hand |
+| `tests/data/invalid_*.json` | broken layouts, font_builder has to fail |
+
+Where msdf-atlas-gen exists (Windows: the vendored exe, otherwise `MSDF_ATLAS_GEN`) the complete pipeline is tested as well:
+font -> msdf-atlas-gen -> font_builder.
+
+After an intended change of the output, update `tests/expected/inter_16.fonttxt`:
+
+```sh
+../build/font_builder/font_builder tests/data/inter_16_ybottom.json tests/expected/inter_16.fonttxt ./img/font.png
+```
 
 The `.fonttxt` values are pixels at `font_size`, the renderer (`vertex_text_create` in `cOMS/gpuapi/RenderUtils.h`) uses them as:
 
