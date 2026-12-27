@@ -1,9 +1,9 @@
 #!/bin/sh
-# Generates the ui font of the GameEditor (@see README.md), Linux version of generate_ui_font.bat
+# Generates the ui font of the GameEditor, Linux version of generate_ui_font.bat
 #
-#     1. msdf-atlas-gen: font (.ttf) + charset -> mtsdf atlas (.png) + layout (.json)
-#     2. font_builder:   layout (.json) -> .fonttxt (format of cOMS/font/Font.h)
-#     3. copies the .fonttxt + .png into the theme of the GameEditor
+# msdf-atlas-gen renders the font (.ttf) + charset into a mtsdf atlas (.png) with a layout file (.json).
+# The font_builder converts the layout to .fonttxt (format of cOMS/font/Font.h) and at the end the
+# .fonttxt + .png are copied into the theme of the GameEditor.
 #
 # Usage: ./generate_ui_font.sh [font.ttf] [charset.txt] [theme directory]
 #     defaults: fonts/Inter/Inter-Light.ttf, charsets/extended_ascii.txt, ../GameEditor/assets/themes/default
@@ -20,7 +20,7 @@ THEME_DIR="${3:-$SCRIPT_DIR/../GameEditor/assets/themes/default}"
 MSDF_ATLAS_GEN="${MSDF_ATLAS_GEN:-$SCRIPT_DIR/tools/msdf-atlas-gen/linux/msdf-atlas-gen}"
 FONT_BUILDER="$SCRIPT_DIR/../build/font_builder/font_builder"
 
-# Atlas settings (same as generate_ui_font.bat, @see README.md)
+# Atlas settings (same as generate_ui_font.bat)
 # WARNING: The ui shader needs the same values (FONT_ATLAS_SIZE, FONT_ATLAS_PXRANGE in GameAssets/shaders/opengl/ui/ui.fs + framebuffer/atlas_cache.fs)
 SIZE=48
 PXRANGE=6
@@ -50,16 +50,16 @@ fi
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-# 1. Atlas
+# Create the atlas image and its layout
 #     -type mtsdf: the ui shader reads the true signed distance from the alpha channel (GameAssets/shaders/opengl/ui/ui.fs)
 #     -potr:       smallest power of two atlas that fits all glyphs
 "$MSDF_ATLAS_GEN" -font "$FONT" -charset "$CHARSET" -type mtsdf -format png -size "$SIZE" -pxrange "$PXRANGE" -potr \
     -imageout "$WORK_DIR/ui_font.png" -json "$WORK_DIR/ui_font.json"
 
-# 2. Font file
+# Convert the layout to our own font format
 "$FONT_BUILDER" "$WORK_DIR/ui_font.json" "$WORK_DIR/$FONT_FILE" "$TEXTURE_REF"
 
-# 3. Theme
+# Copy the result into the theme of the GameEditor
 cp "$WORK_DIR/$FONT_FILE" "$THEME_DIR/$FONT_FILE"
 cp "$WORK_DIR/ui_font.png" "$THEME_DIR/$TEXTURE_FILE"
 

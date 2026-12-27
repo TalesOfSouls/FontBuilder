@@ -1,9 +1,9 @@
 @echo off
-REM Generates the ui font of the GameEditor (@see README.md)
+REM Generates the ui font of the GameEditor
 REM
-REM     1. msdf-atlas-gen: font (.ttf) + charset -> mtsdf atlas (.png) + layout (.json)
-REM     2. font_builder:   layout (.json) -> .fonttxt (format of cOMS/font/Font.h)
-REM     3. copies the .fonttxt + .png into the theme of the GameEditor
+REM msdf-atlas-gen renders the font (.ttf) + charset into a mtsdf atlas (.png) with a layout file (.json).
+REM The font_builder converts the layout to .fonttxt (format of cOMS/font/Font.h) and at the end the
+REM .fonttxt + .png are copied into the theme of the GameEditor.
 REM
 REM Usage: generate_ui_font.bat [font.ttf] [charset.txt] [theme directory]
 REM     defaults: fonts\Inter\Inter-Light.ttf, charsets\extended_ascii.txt, ..\GameEditor\assets\themes\default
@@ -27,7 +27,7 @@ if "%MSDF_ATLAS_GEN%"=="" set "MSDF_ATLAS_GEN=%SCRIPT_DIR%tools\msdf-atlas-gen\w
 
 set "FONT_BUILDER=%SCRIPT_DIR%..\build\font_builder\font_builder.exe"
 
-REM Atlas settings (@see README.md)
+REM Atlas settings
 REM     SIZE:    pixels per em in the atlas = font_size of the .fonttxt
 REM     PXRANGE: distance range in atlas pixels, larger = sharper when scaled down/up a lot (costs atlas space)
 REM WARNING: The ui shader needs the same values (FONT_ATLAS_SIZE, FONT_ATLAS_PXRANGE in GameAssets/shaders/opengl/ui/ui.fs + framebuffer/atlas_cache.fs)
@@ -42,7 +42,7 @@ set "TEXTURE_REF=./img/ui_font_atlas.png"
 
 if not exist "%MSDF_ATLAS_GEN%" (
     echo ERROR: msdf-atlas-gen not found: "%MSDF_ATLAS_GEN%"
-    echo        It is vendored in tools\msdf-atlas-gen\windows ^(@see tools\msdf-atlas-gen\README.md^)
+    echo        It is vendored in tools\msdf-atlas-gen\windows ^(tools\msdf-atlas-gen\README.md describes where it comes from^)
     exit /b 1
 )
 
@@ -75,7 +75,7 @@ if not exist "%FONT_BUILDER%" (
 set "WORK_DIR=%TEMP%\font_builder_%RANDOM%"
 mkdir "%WORK_DIR%"
 
-REM 1. Atlas
+REM Create the atlas image and its layout
 REM     -type mtsdf: the ui shader reads the true signed distance from the alpha channel (GameAssets/shaders/opengl/ui/ui.fs)
 REM     -potr:       smallest power of two atlas that fits all glyphs
 "%MSDF_ATLAS_GEN%" -font "%FONT%" -charset "%CHARSET%" -type mtsdf -format png -size %SIZE% -pxrange %PXRANGE% -potr -imageout "%WORK_DIR%\ui_font.png" -json "%WORK_DIR%\ui_font.json"
@@ -85,7 +85,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM 2. Font file
+REM Convert the layout to our own font format
 "%FONT_BUILDER%" "%WORK_DIR%\ui_font.json" "%WORK_DIR%\%FONT_FILE%" "%TEXTURE_REF%"
 if errorlevel 1 (
     echo ERROR: font_builder failed
@@ -93,7 +93,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM 3. Theme
+REM Copy the result into the theme of the GameEditor
 copy /y "%WORK_DIR%\%FONT_FILE%" "%THEME_DIR%\%FONT_FILE%" > NUL
 copy /y "%WORK_DIR%\ui_font.png" "%THEME_DIR%\%TEXTURE_FILE%" > NUL
 

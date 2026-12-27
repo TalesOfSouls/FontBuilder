@@ -19,7 +19,7 @@ font.ttf + charset ──msdf-atlas-gen──> atlas.png (mtsdf) + atlas.json �
 The scripts build `font_builder` if needed (`build.bat` / `build.sh`, output `..\build\font_builder\`).
 
 The external tool **msdf-atlas-gen** (v1.4.0, MIT license) is vendored in `tools/msdf-atlas-gen/`
-(@see `tools/msdf-atlas-gen/README.md`), no download is needed:
+(its README.md describes the origin of the files), no download is needed:
 
 * Windows: official release binary `tools/msdf-atlas-gen/windows/msdf-atlas-gen.exe`
 * Linux: there is no official binary, `generate_ui_font.sh` builds it from the vendored source on the first run

@@ -107,7 +107,7 @@ case "$(uname -s)" in
 esac
 
 if [ -n "$MSDF" ] && [ -f "$MSDF" ]; then
-    # Same arguments as the test data (@see the header of this file)
+    # Same arguments as the test data (listed in the header of this file)
     if "$MSDF" -font "$SCRIPT_DIR/../fonts/Inter/Inter-Regular.ttf" -chars "[0x20,0x7E],0xE4,0x20AC" \
         -type mtsdf -format png -size 16 -pxrange 4 -potr \
         -imageout "$OUT/pipeline.png" -json "$OUT/pipeline.json" > "$OUT/log" 2>&1

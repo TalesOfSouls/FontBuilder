@@ -1,6 +1,6 @@
 # msdf-atlas-gen (vendored)
 
-External tool that creates the SDF font atlases (@see ../../README.md). It is vendored here so the font pipeline
+External tool that creates the SDF font atlases for the FontBuilder. It is vendored here so the font pipeline
 doesn't depend on a download that may disappear.
 
 | | |
